@@ -2,6 +2,7 @@ import qrcode
 from qrcode.constants import ERROR_CORRECT_H
 from PIL import Image, ImageDraw, ImageFont
 import sys
+import textwrap
 
 # Get the URL from command-line arguments
 if len(sys.argv) < 3:
@@ -29,10 +30,11 @@ img = qr.make_image(fill_color="black", back_color="white").convert("RGB")  # En
 
 # Add a signature below the QR code
 
-signature_lines = [
-    "Dirección de Tecnologías Educativas",
-    f"Proyecto: {project_name}"
-]
+signature_lines = ["Dirección de Tecnologías Educativas"]
+# Wrap the project name if it exceeds 35 characters
+project_lines = textwrap.wrap(f"Proyecto: {project_name}", width=35)
+signature_lines.extend(project_lines)
+
 font_path = "/Library/Fonts/Arial.ttf"  # Adjust the path to a valid font file
 font_size = 20
 
@@ -53,12 +55,20 @@ for line in signature_lines:
     line_heights.append(text_height)
     if text_width > max_text_width:
         max_text_width = text_width
-total_text_height = sum(line_heights) + (len(signature_lines) - 1) * 2  # 2px between lines
-new_height = qr_height + total_text_height + 10  # 10px padding
+
+# Determine final width: Max of QR width, Text Width + Padding, or Suggested Minimum
+min_suggested_width = 420
+final_width = max(qr_width, max_text_width + 40, min_suggested_width)
+
+total_text_height = sum(line_heights) + (len(signature_lines) - 1) * 4  # 4px between lines
+new_height = qr_height + total_text_height + 20  # 20px padding bottom
 
 # Create a new image with extra space for the signature
-new_img = Image.new("RGB", (qr_width, new_height), "white")
-new_img.paste(img, (0, 0))
+new_img = Image.new("RGB", (final_width, new_height), "white")
+
+# Center the QR code
+qr_x_pos = (final_width - qr_width) // 2
+new_img.paste(img, (qr_x_pos, 0))
 
 # Draw each line of the signature
 draw = ImageDraw.Draw(new_img)
@@ -67,9 +77,9 @@ for i, line in enumerate(signature_lines):
     bbox = font.getbbox(line)
     text_width = bbox[2] - bbox[0]
     text_height = bbox[3] - bbox[1]
-    text_x = (qr_width - text_width) // 2
+    text_x = (final_width - text_width) // 2
     draw.text((text_x, current_y), line, font=font, fill="black")
-    current_y += text_height + 2  # 2px between lines
+    current_y += text_height + 4  # 4px between lines
 
 # Save the image
 new_img.save(output_file)
